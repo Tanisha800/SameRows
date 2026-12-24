@@ -1,54 +1,28 @@
-
-name: evalgate
+name: samerows
 
 services:
   postgres:
-    image: postgres:16-alpine
+    image: postgres:16
     environment:
-      POSTGRES_USER: ${POSTGRES_USER:?set POSTGRES_USER in .env}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
-      POSTGRES_DB: ${POSTGRES_DB:?set POSTGRES_DB in .env}
+      POSTGRES_USER: ${SAMEROWS_ADMIN_USER:?missing in .env, see .env.example}
+      POSTGRES_PASSWORD: ${SAMEROWS_ADMIN_PASSWORD:?missing in .env, see .env.example}
+      POSTGRES_DB: samerows
+      SAMEROWS_READER_USER: ${SAMEROWS_READER_USER:?missing in .env, see .env.example}
+      SAMEROWS_READER_PASSWORD: ${SAMEROWS_READER_PASSWORD:?missing in .env, see .env.example}
     ports:
-      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432" # loopback only, never exposed on the LAN
+      - "127.0.0.1:${SAMEROWS_DB_PORT:-5433}:5432" # loopback only, never exposed on the LAN
     volumes:
       - pgdata:/var/lib/postgresql/data
-    # Small-machine tuning: defaults assume more RAM than we want to give.
-    command:
-      - postgres
-      - -c
-      - shared_buffers=64MB
-      - -c
-      - max_connections=50
+      - ./db/init:/docker-entrypoint-initdb.d:ro
+    # Small-machine tuning for an 8 GB Mac.
+    command: ["postgres", "-c", "shared_buffers=64MB", "-c", "max_connections=30"]
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
-      interval: 5s
+      # -h forces TCP: the temporary server used during first-time setup only listens on a socket.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $${POSTGRES_USER} -d samerows"]
+      interval: 2s
       timeout: 3s
-      retries: 10
+      retries: 30
     mem_limit: 384m
-    restart: unless-stopped
-
-  redis:
-    image: redis:7-alpine
-    ports:
-      - "127.0.0.1:${REDIS_PORT:-6379}:6379"
-    volumes:
-      - redisdata:/data
-    command:
-      - redis-server
-      - --appendonly
-      - "yes"
-      - --maxmemory
-      - 128mb
-      - --maxmemory-policy
-      - noeviction
-    healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
-      interval: 5s
-      timeout: 3s
-      retries: 10
-    mem_limit: 192m
-    restart: unless-stopped
 
 volumes:
   pgdata:
-  redisdata:

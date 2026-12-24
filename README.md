@@ -1,55 +1,60 @@
-# EvalGate
+# SameRows
 
-**Regression testing for AI agents.** When you change an agent's prompt, tools or model, EvalGate
-runs your golden test cases against the old (BASE) and new (HEAD) versions, scores *how* the agent
-solved each case – not just its final answer – and decides **PASS / WARN / FAIL** using statistics.
+**Faster Postgres queries. Same rows.**
 
-> Status: early development. Environment set up; the core data structures are next.
+SameRows will find slow Postgres queries, propose rewrites and indexes, reject any rewrite it catches
+changing the results, and measure the speedup on a copy of the database.
 
-## Why
-A prompt change can make a refund agent skip its policy check or refund the wrong amount while the
-final answer still sounds convincing. Tests that only look at the final answer miss this.
+> Status: Phase 1. Only the **checker** exists. Speedups: not measured yet.
 
-## Features (planned)
-- **Trajectory evaluation** – were the right tools called, in the right order, with the right arguments?
-  Were there unnecessary or forbidden calls?
-- **Statistical regression detection** – every case runs several times; a paired bootstrap decides
-  whether HEAD is really worse than BASE or the difference is just noise.
-- **Answer evaluation** – a baseline scorer first, a small trained ML judge later.
-- **GitHub integration** – results appear as a Check Run on the pull request.
-- **Bring your own runner** – your CI runs your agent; EvalGate only scores the uploaded traces.
-
-## Tech stack
-| Part | Technology |
-|---|---|
-| Evaluation engine, CLI, demo agent | Python 3.11, LangGraph, NumPy/SciPy |
-| Backend API | Node.js 22, Express, TypeScript, Zod |
-| Database | PostgreSQL 16 + Prisma |
-| Background jobs | Redis 7 (added in the backend phase) |
-| Dashboard | Next.js + Tailwind CSS |
-| Tests | Pytest, Vitest |
-
-Architecture: [docs/architecture.md](docs/architecture.md)
+LLM rewrites often look right but return different rows. Tools and papers for LLM query rewriting
+already exist, and so does SQL-RewriteBench (arXiv 2607.09251), a public benchmark that checks whether
+results match. This project asks a narrower question: how often does the checker itself miss a wrong
+rewrite? We measure that with planted mistakes.
 
 ## Setup
-Prerequisites: Node 22 ([nvm](https://github.com/nvm-sh/nvm)), pnpm 11.22.0, [uv](https://docs.astral.sh/uv/)
-(installs Python 3.11), Docker Desktop (only needed from the backend phase; ~2 GB memory is enough).
+You need Docker and [uv](https://docs.astral.sh/uv/), which installs Python 3.12.
 
 ```bash
-nvm use          # switch to Node 22 (reads .nvmrc)
-make check       # verify Node, pnpm, uv and Python versions
+make env     # create .env (if you already have one, copy the lines from .env.example)
+make up      # start Postgres 16 on 127.0.0.1:5433
+uv sync      # install Python packages
 ```
 
-Local database and Redis (needed from the backend phase onwards):
+## Check a rewrite
 ```bash
-make env              # create .env from .env.example
-make up               # start Postgres + Redis
-make check-services   # verify they work
-make down             # stop them (data is kept)
+uv run samerows check old.sql new.sql --schema my_schema.sql
 ```
-To delete all local database/Redis data: `docker compose down -v`.
+Without `--schema`, it uses `db/sample_schema.sql`. The schema file runs with admin rights in the local
+container, so only use one you trust. The two query files are treated as untrusted.
 
-Run `make` to see all commands.
+| Label | Meaning | Exit code |
+|---|---|---|
+| `REJECTED` | The results differ. Includes a small failing example. | 1 |
+| `NO_DIFFERENCE_FOUND` | Same results on every generated database. **This is not a proof.** | 0 |
+| `CANNOT_CHECK` | No trustworthy answer, for example `random()`, an error or a timeout. | 3 |
 
-## License
-Not yet chosen.
+## How it works
+1. Accept one read-only SELECT that uses known-safe functions.
+2. Refuse queries whose result can change by itself, such as `LIMIT` without a unique order.
+3. Generate 200 tiny databases with NULLs, duplicates, ties, empty tables and boundary values.
+4. Run both queries as a read-only role with a time limit.
+5. Compare rows as multisets, and compare order only if the old query has a top-level `ORDER BY`.
+6. Remove rows from a failing database while the difference remains.
+
+The reasons behind these choices are in [docs/decisions.md](docs/decisions.md).
+
+## Test it
+```bash
+make test    # all tests
+make pairs   # wrong rewrites caught, correct ones rejected, pairs not checked
+```
+`make pairs` prints the current score. The checker was developed with the pairs in `planted/` and
+`equivalent/`, so that score is optimistic. `benchmarks/pairs/manual/` is for pairs it was not tuned to.
+
+## Known limits
+- A mistake that needs more than 5 rows in one table, or an unusual value, can be missed.
+- LIMIT or OFFSET of 5 or more is `CANNOT_CHECK`, because the tables are too small to test it.
+- Supported column types: integers, numeric, text, boolean, date and timestamp.
+- Not supported yet: floats, recursive queries, `string_agg`/`array_agg`, views, custom functions,
+  and tables with circular foreign keys. These give `CANNOT_CHECK`.
