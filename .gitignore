@@ -36,15 +36,8 @@ venv/
 .coverage
 htmlcov/
 
-# --- ML artefacts (large; models are published to GitHub Releases) ---
-ml/judge/data/*
-!ml/judge/data/sample/
-ml/judge/models/
-*.onnx
-*.pt
-*.safetensors
-
-# --- EvalGate local run outputs ---
-.evalgate-runs/
-
 docs/adr/
+# --- DSB queries (generated from TPC-licensed templates; never commit) ---
+benchmarks/dsb/queries/
+
+docs/decisions.md
