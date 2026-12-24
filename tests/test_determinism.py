@@ -1,9 +1,9 @@
 import pytest
 
-from samerows.determinism import check_is_deterministic
-from samerows.models import CannotCheck
-from samerows.query_validation import parse_query
-from samerows.schema_reader import Column, Schema, Table
+from samerows.check.determinism import check_is_deterministic
+from samerows.check.models import CannotCheck
+from samerows.check.query_validation import parse_query
+from samerows.check.schema_reader import Column, Schema, Table
 
 
 def build_table(name: str, columns: list[tuple[str, bool]], keys: list[tuple[str, ...]]) -> Table:

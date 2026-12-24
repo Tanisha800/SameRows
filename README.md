@@ -5,7 +5,8 @@
 SameRows will find slow Postgres queries, propose rewrites and indexes, reject any rewrite it catches
 changing the results, and measure the speedup on a copy of the database.
 
-> Status: Phase 1. Only the **checker** exists. Speedups: not measured yet.
+> Status: Phase 2, step 1. The **checker** and **slow-query diagnosis** exist. Rewriting does not.
+> Speedups: not measured yet.
 
 LLM rewrites often look right but return different rows. Tools and papers for LLM query rewriting
 already exist, and so does SQL-RewriteBench (arXiv 2607.09251), a public benchmark that checks whether
@@ -17,7 +18,7 @@ You need Docker and [uv](https://docs.astral.sh/uv/), which installs Python 3.12
 
 ```bash
 make env     # create .env (if you already have one, copy the lines from .env.example)
-make up      # start Postgres 16 on 127.0.0.1:5433
+make up      # build and start Postgres 16 on 127.0.0.1:5433
 uv sync      # install Python packages
 ```
 
@@ -43,6 +44,23 @@ container, so only use one you trust. The two query files are treated as untrust
 6. Remove rows from a failing database while the difference remains.
 
 The reasons behind these choices are in [docs/decisions.md](docs/decisions.md).
+
+## Find slow queries
+[DSB](https://github.com/microsoft/dsb) is a benchmark with 52 Postgres query templates.
+```bash
+make dsb        # generate about 1 GB of data and 2 queries per template, then load them
+make workload   # run every query once, with a 60-second limit
+make diagnose   # list the slowest ones and the costly steps in their plans
+```
+For your own queries, use `uv run samerows workload FOLDER --database NAME`. Use a sandbox copy, never a
+live database.
+
+- **Changed for Postgres 16:** no template needed a fix. Every query gets a plan, and 51 of the 52 templates
+  ran to the end. Template 32 was stopped by the 60-second limit, so an error later in its run is possible.
+- **Changed for this project:** we remove DSB's `LIMIT 100` and skip its extra indexes, so timings are not
+  comparable with published DSB results. [docs/decisions.md](docs/decisions.md) explains why.
+- **Not in this repo:** the generator, data and queries come under Microsoft's MIT and the TPC's licences.
+  `make dsb` downloads and builds them.
 
 ## Test it
 ```bash

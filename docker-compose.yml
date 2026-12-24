@@ -2,7 +2,8 @@ name: samerows
 
 services:
   postgres:
-    image: postgres:16
+    build: ./db
+    image: samerows-postgres:16
     environment:
       POSTGRES_USER: ${SAMEROWS_ADMIN_USER:?missing in .env, see .env.example}
       POSTGRES_PASSWORD: ${SAMEROWS_ADMIN_PASSWORD:?missing in .env, see .env.example}
@@ -14,15 +15,34 @@ services:
     volumes:
       - pgdata:/var/lib/postgresql/data
       - ./db/init:/docker-entrypoint-initdb.d:ro
-    # Small-machine tuning for an 8 GB Mac.
-    command: ["postgres", "-c", "shared_buffers=64MB", "-c", "max_connections=30"]
+      - dsb_data:/dsb_data:ro # generated table files, read by COPY
+    # Sized for an 8 GB Mac where Docker has about 4 GB.
+    command:
+      - postgres
+      - -c
+      - shared_preload_libraries=pg_stat_statements
+      - -c
+      - shared_buffers=256MB
+      - -c
+      - max_connections=30
     healthcheck:
       # -h forces TCP: the temporary server used during first-time setup only listens on a socket.
       test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $${POSTGRES_USER} -d samerows"]
       interval: 2s
       timeout: 3s
       retries: 30
-    mem_limit: 384m
+    mem_limit: 1536m
+    shm_size: 256m # parallel queries share memory here; Docker's default of 64 MB is too small
+
+  # Not started by `make up`. Used by `make dsb`.
+  dsb-generator:
+    build: ./benchmarks/dsb
+    image: samerows-dsb-generator
+    profiles: ["dsb"]
+    volumes:
+      - dsb_data:/data
+      - ./benchmarks/dsb/queries:/queries
 
 volumes:
   pgdata:
+  dsb_data:

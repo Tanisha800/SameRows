@@ -1,5 +1,5 @@
-from samerows.models import Database
-from samerows.shrinker import shrink_database
+from samerows.check.models import Database
+from samerows.check.shrinker import shrink_database
 
 
 def test_keeps_only_the_rows_that_matter() -> None:

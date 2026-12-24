@@ -11,8 +11,9 @@ from types import TracebackType
 import psycopg
 from psycopg import sql
 
-from samerows.models import Database, QueryResult, Row
-from samerows.schema_reader import Table
+from samerows.check.models import Database, QueryResult, Row
+from samerows.check.schema_reader import Table
+from samerows.connections import connect_as_admin, connect_as_reader
 from samerows.settings import DatabaseSettings
 
 
@@ -27,21 +28,32 @@ class QueryFailed(Exception):
 class Sandbox:
     """Use with `with`, so the temporary database is always dropped."""
 
-    def __init__(self, settings: DatabaseSettings, schema_sql: str, statement_timeout_ms: int) -> None:
+    def __init__(
+        self,
+        settings: DatabaseSettings,
+        schema_sql: str,
+        statement_timeout_ms: int,
+        max_result_rows: int,
+    ) -> None:
         self._settings = settings
         self._schema_sql = schema_sql
         self._statement_timeout_ms = statement_timeout_ms
+        self._max_result_rows = max_result_rows
         self._database_name = f"samerows_scratch_{uuid.uuid4().hex[:12]}"
 
     def __enter__(self) -> "Sandbox":
-        self._server = self._connect_as_admin("samerows", autocommit=True)
+        self._server = connect_as_admin(self._settings, "samerows", autocommit=True)
         try:
             name = sql.Identifier(self._database_name)
             self._server.execute(sql.SQL("CREATE DATABASE {}").format(name))
             self._server.execute(sql.SQL("REVOKE TEMPORARY ON DATABASE {} FROM PUBLIC").format(name))
-            self.admin = self._connect_as_admin(self._database_name, autocommit=False)
+            self.admin = connect_as_admin(self._settings, self._database_name)
+            # The data is disposable, so do not wait for the disk on every commit.
+            self.admin.execute("SET synchronous_commit = off")
             self._create_tables()
-            self._reader = self._connect_as_reader()
+            self._reader = connect_as_reader(
+                self._settings, self._database_name, self._statement_timeout_ms
+            )
         except BaseException:
             self._drop_database()  # __exit__ does not run when __enter__ fails
             raise
@@ -61,32 +73,6 @@ class Sandbox:
         name = sql.Identifier(self._database_name)
         self._server.execute(sql.SQL("DROP DATABASE IF EXISTS {} WITH (FORCE)").format(name))
         self._server.close()
-
-    def _connect_as_admin(self, database_name: str, autocommit: bool) -> psycopg.Connection:
-        return psycopg.connect(
-            host=self._settings.host,
-            port=self._settings.port,
-            dbname=database_name,
-            user=self._settings.admin_user,
-            password=self._settings.admin_password,
-            autocommit=autocommit,
-            connect_timeout=5,
-            # The data is disposable, so do not wait for the disk on every commit.
-            options="-c synchronous_commit=off",
-        )
-
-    def _connect_as_reader(self) -> psycopg.Connection:
-        connection = psycopg.connect(
-            host=self._settings.host,
-            port=self._settings.port,
-            dbname=self._database_name,
-            user=self._settings.reader_user,
-            password=self._settings.reader_password,
-            connect_timeout=5,
-            options=f"-c statement_timeout={self._statement_timeout_ms} -c TimeZone=UTC",
-        )
-        connection.read_only = True
-        return connection
 
     def _create_tables(self) -> None:
         self.admin.execute(self._schema_sql)
@@ -138,14 +124,21 @@ class Sandbox:
     def run_query(self, query_sql: str) -> QueryResult:
         """Run one untrusted query as the read-only role."""
         try:
-            # prepare=True uses a protocol that accepts a single statement only, so
-            # "SELECT 1; DROP TABLE x" fails even if our own validation missed it.
-            cursor = self._reader.execute(query_sql, prepare=True)
-            description = cursor.description or []
+            # A named cursor keeps the result in Postgres and we fetch only what we allow, so
+            # a huge result cannot fill our memory. It also accepts a single SELECT only.
+            with self._reader.cursor(name="checked_query") as cursor:
+                cursor.execute(query_sql)
+                rows = cursor.fetchmany(self._max_result_rows + 1)
+                description = cursor.description or []
+            if len(rows) > self._max_result_rows:
+                # Comparing only the first rows could hide a difference further down.
+                raise QueryFailed(
+                    f"it returned more than {self._max_result_rows} rows", will_always_fail=False
+                )
             return QueryResult(
                 column_names=tuple(column.name for column in description),
                 column_types=tuple(column.type_code for column in description),
-                rows=cursor.fetchall(),
+                rows=rows,
             )
         except psycopg.errors.QueryCanceled as error:
             raise QueryFailed("it ran out of time", will_always_fail=False) from error

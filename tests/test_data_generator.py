@@ -5,11 +5,11 @@ from decimal import Decimal
 
 import pytest
 
-from samerows.data_generator import choose_shape, collect_constants, constants_in_check, fill_database
-from samerows.models import Database
-from samerows.query_validation import parse_query
-from samerows.sandbox import Sandbox
-from samerows.schema_reader import read_schema, tables_in_insert_order
+from samerows.check.data_generator import choose_shape, collect_constants, constants_in_check, fill_database
+from samerows.check.models import Database
+from samerows.check.query_validation import parse_query
+from samerows.check.sandbox import Sandbox
+from samerows.check.schema_reader import read_schema, tables_in_insert_order
 from samerows.settings import load_database_settings
 
 QUERY = "SELECT id FROM orders WHERE total > 100"
@@ -17,7 +17,7 @@ QUERY = "SELECT id FROM orders WHERE total > 100"
 
 @pytest.fixture(scope="module")
 def sandbox(schema_sql: str) -> Iterator[Sandbox]:
-    with Sandbox(load_database_settings(), schema_sql, statement_timeout_ms=2_000) as open_sandbox:
+    with Sandbox(load_database_settings(), schema_sql, statement_timeout_ms=2_000, max_result_rows=100) as open_sandbox:
         yield open_sandbox
 
 

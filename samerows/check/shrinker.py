@@ -6,7 +6,7 @@ single row can be removed. A smaller example might exist, so never call it "the 
 
 from collections.abc import Callable
 
-from samerows.models import Database
+from samerows.check.models import Database
 
 
 def shrink_database(database: Database, still_differs: Callable[[Database], bool]) -> Database:

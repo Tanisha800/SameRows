@@ -2,9 +2,9 @@
 
 import pytest
 
-from samerows import checker
-from samerows.checker import check_queries
-from samerows.models import CheckSettings, Label
+from samerows.check import checker
+from samerows.check.checker import check_queries
+from samerows.check.models import CheckSettings, Label
 
 FEW_DATABASES = CheckSettings(database_count=20)
 
@@ -40,6 +40,13 @@ def test_query_timeout(schema_sql: str) -> None:
     result = check(query, query, schema_sql, settings)
     assert result.label is Label.CANNOT_CHECK
     assert "out of time" in result.reason
+
+
+def test_too_many_result_rows(schema_sql: str) -> None:
+    query = "SELECT a.id FROM customers a CROSS JOIN customers b"
+    result = check(query, query, schema_sql, CheckSettings(database_count=20, max_result_rows=10))
+    assert result.label is Label.CANNOT_CHECK
+    assert "more than 10 rows" in result.reason
 
 
 def test_total_time_budget(schema_sql: str) -> None:

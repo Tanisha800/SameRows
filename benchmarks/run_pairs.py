@@ -6,8 +6,8 @@ The folder says what each pair is (planted or equivalent). The checker never see
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from samerows.checker import check_queries
-from samerows.models import CheckResult, Label
+from samerows.check.checker import check_queries
+from samerows.check.models import CheckResult, Label
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 PAIRS_FOLDER = PROJECT_ROOT / "benchmarks" / "pairs"

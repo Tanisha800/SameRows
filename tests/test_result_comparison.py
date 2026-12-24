@@ -3,9 +3,9 @@ from typing import Any
 
 import pytest
 
-from samerows.models import CannotCheck, QueryResult
-from samerows.query_validation import parse_query
-from samerows.result_comparison import build_order_probe, find_difference, find_tie_group_sizes
+from samerows.check.models import CannotCheck, QueryResult
+from samerows.check.query_validation import parse_query
+from samerows.check.result_comparison import build_order_probe, find_difference, find_tie_group_sizes
 
 INTEGER = 23
 NUMERIC = 1700

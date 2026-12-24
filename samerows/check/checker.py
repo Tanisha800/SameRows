@@ -12,9 +12,9 @@ from dataclasses import dataclass, field
 import psycopg
 from sqlglot import exp
 
-from samerows.data_generator import choose_shape, collect_constants, fill_database
-from samerows.determinism import check_is_deterministic
-from samerows.models import (
+from samerows.check.data_generator import choose_shape, collect_constants, fill_database
+from samerows.check.determinism import check_is_deterministic
+from samerows.check.models import (
     CannotCheck,
     CheckResult,
     CheckSettings,
@@ -23,17 +23,17 @@ from samerows.models import (
     Label,
     QueryResult,
 )
-from samerows.query_validation import parse_query
-from samerows.result_comparison import (
+from samerows.check.query_validation import parse_query
+from samerows.check.result_comparison import (
     OrderProbe,
     build_order_probe,
     find_difference,
     find_tie_group_sizes,
 )
-from samerows.sandbox import QueryFailed, Sandbox
-from samerows.schema_reader import Table, find_used_tables, read_schema, tables_in_insert_order
+from samerows.check.sandbox import QueryFailed, Sandbox
+from samerows.check.schema_reader import Table, find_used_tables, read_schema, tables_in_insert_order
 from samerows.settings import load_database_settings
-from samerows.shrinker import shrink_database
+from samerows.check.shrinker import shrink_database
 
 logger = logging.getLogger(__name__)
 
@@ -82,7 +82,9 @@ def run_check(old_sql: str, new_sql: str, schema_sql: str, settings: CheckSettin
     new_query = parse_with_name("new", new_sql)
     pair = QueryPair(old_sql, new_sql, build_order_probe(old_query))
 
-    with Sandbox(load_database_settings(), schema_sql, settings.statement_timeout_ms) as sandbox:
+    with Sandbox(
+        load_database_settings(), schema_sql, settings.statement_timeout_ms, settings.max_result_rows
+    ) as sandbox:
         schema = read_schema(sandbox.admin)
         check_is_deterministic(old_query, schema)
         check_is_deterministic(new_query, schema)

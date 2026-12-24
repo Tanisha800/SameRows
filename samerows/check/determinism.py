@@ -11,9 +11,9 @@ import re
 
 from sqlglot import exp
 
-from samerows.models import CannotCheck
-from samerows.query_validation import UNSTABLE_FUNCTIONS
-from samerows.schema_reader import Schema
+from samerows.check.models import CannotCheck
+from samerows.check.query_validation import UNSTABLE_FUNCTIONS
+from samerows.check.schema_reader import Schema
 
 # Postgres turns these strings into the current time when they are used as dates.
 TIME_WORDS = re.compile(r"\b(now|today|tomorrow|yesterday)\b", re.IGNORECASE)

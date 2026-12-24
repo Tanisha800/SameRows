@@ -18,8 +18,8 @@ from typing import Any
 
 from sqlglot import exp
 
-from samerows.determinism import resolve_output_name
-from samerows.models import CannotCheck, QueryResult
+from samerows.check.determinism import resolve_output_name
+from samerows.check.models import CannotCheck, QueryResult
 
 SortKey = int | str  # position in the output, or output column name
 

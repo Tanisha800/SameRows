@@ -1,7 +1,7 @@
 import pytest
 
-from samerows.models import CannotCheck
-from samerows.query_validation import parse_query
+from samerows.check.models import CannotCheck
+from samerows.check.query_validation import parse_query
 
 
 @pytest.mark.parametrize(

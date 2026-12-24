@@ -27,6 +27,7 @@ class CheckSettings:
     database_count: int = 200
     max_rows_per_table: int = 5
     statement_timeout_ms: int = 2_000
+    max_result_rows: int = 10_000
     time_budget_seconds: float = 60.0
 
 

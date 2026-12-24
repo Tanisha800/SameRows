@@ -10,7 +10,7 @@ from sqlglot import exp
 from sqlglot.errors import SqlglotError
 from sqlglot.optimizer.normalize_identifiers import normalize_identifiers
 
-from samerows.models import CannotCheck
+from samerows.check.models import CannotCheck
 
 # Their results depend on time, randomness or the session. determinism.py explains each refusal.
 UNSTABLE_FUNCTIONS: tuple[type[exp.Expression], ...] = (

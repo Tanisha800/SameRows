@@ -51,3 +51,34 @@ cannot reliably tell NULL from empty text.
 
 **12. HypoPG waits until Phase 2.**
 The checker does not suggest indexes, so the plain `postgres:16` image is enough for now.
+
+## Phase 2, step 1: data and diagnosis
+
+**13. A row limit on every checked query, and going over it is CANNOT_CHECK.**
+Phase 1 had a time limit but no row limit, so a large result could fill our memory. Rejected: comparing
+only the first rows, because a difference further down would be missed.
+
+**14. DSB without LIMIT 100.**
+DSB adds `LIMIT 100` through one setting, which we leave empty. Where the sort order has ties, LIMIT may
+keep different rows on each run, so results could not be compared. This changes the benchmark: our timings
+are not comparable with published DSB results.
+
+**15. Build DSB's generator with `-fsigned-char`.**
+Its C code assumes the type `char` can be negative. That is true on Intel but not on ARM, which Apple
+Silicon uses. Rejected: running it under Intel emulation, which is slower.
+
+**16. Load DSB with primary keys only.**
+DSB ships a file with 56 extra indexes made for a 100 GB database. Loading them would leave little for our
+index suggestions to find.
+
+**17. Save our own record of every run, besides pg_stat_statements.**
+pg_stat_statements replaces values with `$1`, and we need the real ones to check and time a query. It also
+leaves out queries that were stopped by the time limit, which are the slowest ones. The two are joined on
+Postgres's query id.
+
+**18. Run the workload one query at a time.**
+Rejected: running queries in parallel, which is faster but makes them slow each other down.
+
+**19. Save the conditions of each run.**
+Database size, time limit and the main Postgres settings are stored with every timing, because a timing
+means little without them.

@@ -17,8 +17,8 @@ from typing import Any
 
 from sqlglot import exp
 
-from samerows.models import CannotCheck, Database, Row
-from samerows.schema_reader import Column, Schema, Table
+from samerows.check.models import CannotCheck, Database, Row
+from samerows.check.schema_reader import Column, Schema, Table
 
 INTEGER_TYPES = {"int2", "int4", "int8"}
 TEXT_TYPES = {"text", "varchar", "bpchar"}

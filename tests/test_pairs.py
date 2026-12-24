@@ -4,8 +4,8 @@ from pathlib import Path
 
 import pytest
 
-from samerows.checker import check_queries
-from samerows.models import Label
+from samerows.check.checker import check_queries
+from samerows.check.models import Label
 
 PAIRS_FOLDER = Path(__file__).resolve().parent.parent / "benchmarks" / "pairs"
 

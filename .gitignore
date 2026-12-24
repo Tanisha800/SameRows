@@ -37,3 +37,7 @@ venv/
 htmlcov/
 
 docs/adr/
+# --- DSB queries (generated from TPC-licensed templates; never commit) ---
+benchmarks/dsb/queries/
+
+docs/decisions.md

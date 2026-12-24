@@ -8,7 +8,7 @@ from dataclasses import dataclass, field
 import psycopg
 from sqlglot import exp
 
-from samerows.models import CannotCheck
+from samerows.check.models import CannotCheck
 
 
 @dataclass(frozen=True)
